@@ -73,8 +73,8 @@ private func buildWebView(delegate: NavDelegate) -> WKWebView {
         source: """
             var h = document.documentElement.style;
             h.setProperty('display',    'block', 'important');
-            h.setProperty('width',      '100%',  'important');
-            h.setProperty('height',     '100%',  'important');
+            h.setProperty('width',      '100vw', 'important');
+            h.setProperty('height',     '100vh', 'important');
             h.setProperty('min-height', '0',     'important');
             h.setProperty('overflow',   'hidden', 'important');
             var bg = getComputedStyle(document.body).getPropertyValue('--bg').trim();
