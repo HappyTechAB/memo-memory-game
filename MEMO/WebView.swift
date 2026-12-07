@@ -16,10 +16,17 @@ struct WebView: UIViewControllerRepresentable {
 
 class WebViewController: UIViewController {
     private let navDelegate = NavDelegate()
+    var isDark: Bool = false {
+        didSet { setNeedsStatusBarAppearanceUpdate() }
+    }
+
+    override var preferredStatusBarStyle: UIStatusBarStyle {
+        return isDark ? .lightContent : .darkContent
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        let wv = buildWebView(delegate: navDelegate)
+        let wv = buildWebView(delegate: navDelegate, viewController: self)
         wv.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(wv)
         NSLayoutConstraint.activate([
@@ -70,18 +77,22 @@ private class ThemeHandler: NSObject, WKScriptMessageHandler {
     static let lightBg = UIColor(red: 0xbc/255.0, green: 0xd1/255.0, blue: 0xe3/255.0, alpha: 1)
     static let darkBg  = UIColor(red: 0x65/255.0, green: 0x1a/255.0, blue: 0x41/255.0, alpha: 1)
 
+    weak var viewController: WebViewController?
+
     func userContentController(_ userContentController: WKUserContentController,
                                 didReceive message: WKScriptMessage) {
         guard let wv = webView, let theme = message.body as? String else { return }
-        let bg = theme == "dark" ? ThemeHandler.darkBg : ThemeHandler.lightBg
+        let isDark = theme == "dark"
+        let bg = isDark ? ThemeHandler.darkBg : ThemeHandler.lightBg
         wv.scrollView.backgroundColor = bg
         wv.backgroundColor = bg
-        wv.window?.backgroundColor = bg   // safe-area strips above/below WebView
+        wv.window?.backgroundColor = bg
+        viewController?.isDark = isDark
     }
 }
 #endif
 
-private func buildWebView(delegate: NavDelegate) -> WKWebView {
+private func buildWebView(delegate: NavDelegate, viewController: WebViewController? = nil) -> WKWebView {
     let config = WKWebViewConfiguration()
 
     // Non-persistent data store: no WebKit cache between launches,
@@ -95,6 +106,7 @@ private func buildWebView(delegate: NavDelegate) -> WKWebView {
 
     let themeHandler = ThemeHandler()
     config.userContentController.add(themeHandler, name: "themeChanged")
+    // viewController is set below after the WKWebView is created
 #endif
 
     let removeFrame = WKUserScript(
@@ -174,8 +186,9 @@ private func buildWebView(delegate: NavDelegate) -> WKWebView {
     webView.backgroundColor = bgColor
     webView.isOpaque = true
 
-    // Give the handler a weak back-reference so it can update colors
+    // Give the handler weak back-references so it can update colors + status bar
     themeHandler.webView = webView
+    themeHandler.viewController = viewController
 #endif
 
     // Load from app bundle (folder reference: bundle/web/memory.html)
