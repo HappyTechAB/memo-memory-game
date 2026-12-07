@@ -26,7 +26,7 @@ class WebViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        let wv = buildWebView(delegate: navDelegate, viewController: self)
+        let wv = buildWebView(delegate: navDelegate)
         wv.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(wv)
         NSLayoutConstraint.activate([
@@ -35,6 +35,13 @@ class WebViewController: UIViewController {
             wv.topAnchor.constraint(equalTo: view.topAnchor),
             wv.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(themeDidChange(_:)),
+            name: .memoThemeChanged, object: nil)
+    }
+
+    @objc private func themeDidChange(_ n: Notification) {
+        isDark = n.userInfo?["isDark"] as? Bool ?? false
     }
 }
 
@@ -69,6 +76,10 @@ class NavDelegate: NSObject, WKNavigationDelegate {
 }
 
 #if canImport(UIKit)
+extension Notification.Name {
+    static let memoThemeChanged = Notification.Name("memoThemeChanged")
+}
+
 // Receives "light" / "dark" from the HTML theme toggle and keeps
 // the native WKWebView background in sync so safe-area gaps never flash.
 private class ThemeHandler: NSObject, WKScriptMessageHandler {
@@ -76,8 +87,6 @@ private class ThemeHandler: NSObject, WKScriptMessageHandler {
 
     static let lightBg = UIColor(red: 0xbc/255.0, green: 0xd1/255.0, blue: 0xe3/255.0, alpha: 1)
     static let darkBg  = UIColor(red: 0x65/255.0, green: 0x1a/255.0, blue: 0x41/255.0, alpha: 1)
-
-    weak var viewController: WebViewController?
 
     func userContentController(_ userContentController: WKUserContentController,
                                 didReceive message: WKScriptMessage) {
@@ -87,12 +96,13 @@ private class ThemeHandler: NSObject, WKScriptMessageHandler {
         wv.scrollView.backgroundColor = bg
         wv.backgroundColor = bg
         wv.window?.backgroundColor = bg
-        viewController?.isDark = isDark
+        NotificationCenter.default.post(name: .memoThemeChanged, object: nil,
+                                        userInfo: ["isDark": isDark])
     }
 }
 #endif
 
-private func buildWebView(delegate: NavDelegate, viewController: WebViewController? = nil) -> WKWebView {
+private func buildWebView(delegate: NavDelegate) -> WKWebView {
     let config = WKWebViewConfiguration()
 
     // Non-persistent data store: no WebKit cache between launches,
@@ -186,9 +196,8 @@ private func buildWebView(delegate: NavDelegate, viewController: WebViewControll
     webView.backgroundColor = bgColor
     webView.isOpaque = true
 
-    // Give the handler weak back-references so it can update colors + status bar
+    // Give the handler a weak back-reference so it can update colors
     themeHandler.webView = webView
-    themeHandler.viewController = viewController
 #endif
 
     // Load from app bundle (folder reference: bundle/web/memory.html)
