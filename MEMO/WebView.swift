@@ -57,6 +57,7 @@ private class ThemeHandler: NSObject, WKScriptMessageHandler {
         let bg = theme == "dark" ? ThemeHandler.darkBg : ThemeHandler.lightBg
         wv.scrollView.backgroundColor = bg
         wv.backgroundColor = bg
+        wv.window?.backgroundColor = bg   // safe-area strips above/below WebView
     }
 }
 #endif
@@ -120,17 +121,9 @@ private func buildWebView(delegate: NavDelegate) -> WKWebView {
               'html{overflow:hidden!important}'
             ].join('');
             document.head.appendChild(st);
-            // Disable double-tap zoom and opt in to full viewport coverage
+            // Disable double-tap zoom
             var vp = document.querySelector('meta[name=viewport]');
             if(vp) vp.content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
-            // Push app content below the Dynamic Island / status bar.
-            // The WebView still fills behind it (ignoresSafeArea), but the
-            // .app container is inset so no UI element hides under the notch.
-            var ap = document.querySelector('.app');
-            if (ap) {
-              ap.style.setProperty('padding-top',  'env(safe-area-inset-top)',    'important');
-              ap.style.setProperty('box-sizing',   'border-box',                  'important');
-            }
             // Fire initial theme so the native background is correct on first load
             // (the MutationObserver only fires on changes, not on initial state).
             (function(){
