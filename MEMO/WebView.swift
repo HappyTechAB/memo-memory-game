@@ -4,12 +4,31 @@ import WebKit
 #if canImport(UIKit)
 import UIKit
 
-struct WebView: UIViewRepresentable {
-    func makeCoordinator() -> NavDelegate { NavDelegate() }
-    func makeUIView(context: UIViewRepresentableContext<WebView>) -> WKWebView {
-        buildWebView(delegate: context.coordinator)
+// UIViewControllerRepresentable is used (not UIViewRepresentable) so that
+// UIKit auto-layout constraints can pin the WKWebView to the view's edges
+// reliably — UIViewRepresentable sizing was inconsistent with SwiftUI safe areas.
+struct WebView: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> WebViewController {
+        WebViewController()
     }
-    func updateUIView(_ uiView: WKWebView, context: UIViewRepresentableContext<WebView>) {}
+    func updateUIViewController(_ uiViewController: WebViewController, context: Context) {}
+}
+
+class WebViewController: UIViewController {
+    private let navDelegate = NavDelegate()
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let wv = buildWebView(delegate: navDelegate)
+        wv.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(wv)
+        NSLayoutConstraint.activate([
+            wv.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            wv.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            wv.topAnchor.constraint(equalTo: view.topAnchor),
+            wv.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
+    }
 }
 
 #else
