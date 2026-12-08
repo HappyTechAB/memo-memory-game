@@ -126,7 +126,8 @@ body.dark header svg.deco #headStar{stroke:var(--ink)}
   .dots{display:flex;gap:8px;margin:12px 0 2px}.dots i{width:9px;height:9px;border-radius:50%;border:2px solid var(--ink)}.dots i.on{background:var(--ink)}
   #s-mp .col{flex:1;padding-top:14px}
   .step{display:none;flex-direction:column;align-items:center;width:100%}.step.on{display:flex;flex:1;justify-content:safe center;padding-bottom:60px;animation:fadein .3s}
-  #mpLobby.on{padding-bottom:0;padding-top:12px;justify-content:flex-start}
+  #mpLobby.on{padding-bottom:0;padding-top:12px}
+  #mpLobby.guest.on{justify-content:flex-start}
   .choices{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
   #mpCount.on,#mpDiff.on{flex:0 0 auto;padding-bottom:0}
   #mpCount.on{margin:50px 0 52px}
@@ -3252,6 +3253,7 @@ function qrSVG(text){
 function renderLobby(){
   const url=joinUrl();
   $("mpLobby").dataset.n=lobby.n;
+  $("mpLobby").classList.toggle("guest",!lobby.host);
   $("mpCode").textContent=`MEMO-${lobby.code}`;
   $("lobbyQ").textContent=lobby.host?"Scan to join":"You're in!";
   try{$("qr").innerHTML=qrSVG(url)}catch(e){$("qr").textContent="QR"}
@@ -3360,14 +3362,14 @@ function startMp(players,mode){
   mp={mode,cur:0,max:(mode==="hard"?MP_TRIES:MP_TRIES_MED)[players.length],players:players.map(p=>({...p,pairs:0,used:0,out:false}))};
   show("game");$("s-game").classList.add("mp");$("s-game").classList.toggle("mp-hard",mode==="hard");
   deal(mode);renderPlayers();requestAnimationFrame(fit);
-  if(!INIT)setTimeout(()=>showTurn(0),400);
+  if(!INIT)setTimeout(()=>showTurn(0,false,3200),400);
 }
 function startMpFromFirebase(players,mode,iconOrder){
   mp={mode,cur:0,max:(mode==="hard"?MP_TRIES:MP_TRIES_MED)[players.length],
       players:players.map(p=>({...p,pairs:0,used:0,out:false}))};
   show("game");$("s-game").classList.add("mp");$("s-game").classList.toggle("mp-hard",mode==="hard");
   deal(mode,iconOrder);renderPlayers();requestAnimationFrame(fit);
-  if(!INIT)setTimeout(()=>showTurn(0),400);
+  if(!INIT)setTimeout(()=>showTurn(0,false,3200),400);
   if(unsubscribeRoom)unsubscribeRoom();
   unsubscribeRoom=FB.listenRoom(fbCode,renderFromFirebase);
 }
@@ -3383,9 +3385,9 @@ function renderPlayers(){
   const left=cfg.pairs-pairs;
   $("mpInfo").innerHTML="";
 }
-function showTurn(i,persist){
+function showTurn(i,persist,duration){
   const p=mp.players[i];$("turnAv").innerHTML=avatar(p);$("turnTxt").textContent=`${p.name}'s turn!`;
-  $("turn").classList.add("show");if(!persist)setTimeout(()=>$("turn").classList.remove("show"),1800);
+  $("turn").classList.add("show");if(!persist)setTimeout(()=>$("turn").classList.remove("show"),duration||1800);
 }
 function nextTurn(){
   const n=mp.players.length;
