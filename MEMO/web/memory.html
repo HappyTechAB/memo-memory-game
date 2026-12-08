@@ -3107,6 +3107,7 @@ let fbCode = null;           // current room code
 let myPlayerIndex = -1;      // which player slot am I?
 let fbRoom = null;           // last received room snapshot
 let unsubscribeRoom = null;  // call to stop listenRoom
+let missInFlight = new Set(); // card indices currently in miss-unflip animation
 
 function stopFbRoom(){
   if(unsubscribeRoom){unsubscribeRoom();unsubscribeRoom=null;}
@@ -3127,9 +3128,9 @@ function renderFromFirebase(room){
     if(!fc)return;
     if(fc.matched&&!card.classList.contains("matched")){
       card.classList.add("flipped","matched");
-    } else if(room.flipped.includes(i)&&!card.classList.contains("flipped")&&!fc.matched){
+    } else if(room.flipped.includes(i)&&!card.classList.contains("flipped")&&!fc.matched&&!missInFlight.has(i)){
       card.classList.add("flipped");
-    } else if(!room.flipped.includes(i)&&!fc.matched&&card.classList.contains("flipped")&&card.classList.contains("wrong")){
+    } else if(!room.flipped.includes(i)&&!fc.matched&&card.classList.contains("flipped")&&!missInFlight.has(i)){
       card.classList.remove("flipped","wrong");
     }
   });
@@ -3162,8 +3163,10 @@ function renderFromFirebase(room){
         lock=false;
       },350);
     }else{
+      missInFlight.add(i1);missInFlight.add(i2);
       setTimeout(()=>{[c1,c2].forEach(c=>c.classList.add("wrong"))},700);
       setTimeout(async()=>{
+        missInFlight.delete(i1);missInFlight.delete(i2);
         [c1,c2].forEach(c=>c.classList.remove("flipped","wrong"));
         const P=mp.players[mp.cur];P.used++;
         const outNow=!!(mp.max&&P.used>=mp.max);
