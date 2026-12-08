@@ -3056,6 +3056,7 @@ $("obGo").onclick=()=>{
 
 /* ---------- home ---------- */
 function goHome(){
+  stopFbRoom();
   $("homeAv").innerHTML=avatar(profile);
   $("homeHi").innerHTML=`Hi, ${esc(profile.name)}!<small>tap to edit</small>`;
   $("mpHeads").innerHTML=DEMO_PLAYERS.slice(1,4).map(avatar).join("");
@@ -3110,6 +3111,68 @@ let unsubscribeRoom = null;  // call to stop listenRoom
 function stopFbRoom(){
   if(unsubscribeRoom){unsubscribeRoom();unsubscribeRoom=null;}
   fbMode=false;fbCode=null;myPlayerIndex=-1;fbRoom=null;
+}
+
+function renderFromFirebase(room){
+  if(!room||!mp)return;
+  const prevTurn=fbRoom?fbRoom.turn:-1;
+  fbRoom=room;
+
+  mp.players=room.players;
+  mp.cur=room.turn;
+
+  const cards=[...board.querySelectorAll(".card")];
+  cards.forEach((card,i)=>{
+    const fc=room.cards[i];
+    if(!fc)return;
+    if(fc.matched&&!card.classList.contains("matched")){
+      card.classList.add("flipped","matched");
+    } else if(room.flipped.includes(i)&&!card.classList.contains("flipped")&&!fc.matched){
+      card.classList.add("flipped");
+    } else if(!room.flipped.includes(i)&&!fc.matched&&card.classList.contains("flipped")&&card.classList.contains("wrong")){
+      card.classList.remove("flipped","wrong");
+    }
+  });
+
+  renderPlayers();
+
+  if(prevTurn!==-1&&prevTurn!==room.turn){
+    showTurn(room.turn);
+  }
+
+  if(room.status==="done"){
+    setTimeout(finishMp,900);
+    return;
+  }
+
+  pairs=room.cards.filter(c=>c.matched).length/2;
+  updateHud();
+
+  if(room.flipped.length===2&&room.turn===myPlayerIndex&&!lock){
+    lock=true;
+    const [i1,i2]=room.flipped;
+    const c1=cards[i1],c2=cards[i2];
+    const isMatch=room.cards[i1].icon===room.cards[i2].icon;
+    if(isMatch){
+      setTimeout(async()=>{
+        const P=mp.players[mp.cur];P.used++;
+        [c1,c2].forEach(c=>{c.classList.add("matched");burst(c)});
+        yay(c2);
+        await FB.writeMatch(fbCode,[i1,i2],mp);
+        lock=false;
+      },350);
+    }else{
+      setTimeout(()=>{[c1,c2].forEach(c=>c.classList.add("wrong"))},700);
+      setTimeout(async()=>{
+        [c1,c2].forEach(c=>c.classList.remove("flipped","wrong"));
+        const P=mp.players[mp.cur];P.used++;
+        const outNow=!!(mp.max&&P.used>=mp.max);
+        if(outNow)P.out=true;
+        await FB.writeMiss(fbCode,[i1,i2],mp,outNow);
+        lock=false;
+      },1250);
+    }
+  }
 }
 
 function loadFirebase() {
@@ -3329,6 +3392,14 @@ function nextTurn(){
 
 function flip(card){
   if(lock||card===first||card.classList.contains("matched")||card.classList.contains("flipped"))return;
+
+  if(fbMode){
+    if(mp.cur!==myPlayerIndex)return;
+    const idx=parseInt(card.dataset.idx);
+    FB.writeFlip(fbCode,idx).catch(()=>toast("Connection error."));
+    return;
+  }
+
   if(!timer)timer=setInterval(()=>{seconds++;updateHud()},1000);
   card.classList.add("flipped");
   if(!first){first=card;return}
@@ -3408,9 +3479,16 @@ function finishMp(){
   note(tie?"It's a tie!":`${ranked[0].name} wins!`,"","play again");
   $("winRank").innerHTML=ranked.map((p,i)=>`<div>${i+1}. ${avatar(p)}<span>${esc(p.name)} – ${p.pairs} pairs${p.out?" (out)":""}</span></div>`).join("");
   confetti();
+  if(unsubscribeRoom){unsubscribeRoom();unsubscribeRoom=null;}
 }
 $("restart").onclick=()=>startSolo();
-$("again").onclick=()=>mp?startMp(mp.players,mp.mode):startSolo();
+$("again").onclick=async()=>{
+  if(fbMode){
+    toast("Start a new game from the menu.");
+    stopFbRoom();goHome();return;
+  }
+  mp?startMp(mp.players,mp.mode):startSolo();
+};
 $("toMenu").onclick=()=>{$("win").classList.remove("show");goHome()};
 window.addEventListener("message",e=>{if(e.data&&typeof e.data.dark==="boolean")setTheme(e.data.dark)});
 
