@@ -89,7 +89,7 @@
   .field:focus-within>svg.bx{filter:none}
   body.typing .grain{display:none!important}
   body.typing *{transition:none!important}
-  .field input{position:relative;width:100%;border:none;background:none;font:inherit;font-size:1.4rem;color:var(--ink);text-align:center;outline:none}
+  .field input{position:relative;width:100%;border:none;background:none;font:inherit;font-size:1.4rem;color:var(--ink);text-align:center;outline:none;touch-action:manipulation}
   .field input::placeholder{color:var(--ink);opacity:.45}
   .figs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:252px}
   .fig{aspect-ratio:1/1.06;padding:4px!important;overflow:hidden}
@@ -3041,6 +3041,7 @@ function renderOb(){
 $("obName").oninput=e=>ob.name=e.target.value;
 $("obName").addEventListener("focus",()=>document.body.classList.add("typing"));
 $("obName").addEventListener("blur",()=>document.body.classList.remove("typing"));
+$("obName").closest(".field").addEventListener("touchstart",()=>$("obName").focus(),{passive:true});
 $("obToggle").onclick=()=>$("obCustom").classList.toggle("open");
 $("obGo").onclick=()=>{
   ob.name=$("obName").value.trim();
