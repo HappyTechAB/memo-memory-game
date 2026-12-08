@@ -3061,7 +3061,12 @@ function goHome(){
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 $("homeMe").onclick=()=>openOnboard("edit");
 document.querySelectorAll(".lvl").forEach(b=>b.onclick=()=>startSolo(b.dataset.level));
-$("homeMp").onclick=()=>{lobby={n:0,mode:null,players:[profile],code:newCode(),host:true};openMp(1)};
+$("homeMp").onclick=async()=>{
+  try { await loadFirebase(); }
+  catch(e){ toast("Multiplayer requires internet."); return; }
+  lobby={n:0,mode:null,players:[profile],host:true};
+  openMp(1);
+};
 
 /* ---------- multiplayer setup ---------- */
 let lobby={n:0,mode:null,players:[],code:"",host:true};
@@ -3075,6 +3080,23 @@ window.handleJoinCode = function(code) {
     fbJoinWithCode(code);          // skip onboarding, join directly
   }
 };
+
+let fbSdkLoaded = false;
+function loadFirebase() {
+  return new Promise((resolve, reject) => {
+    if (fbSdkLoaded) { resolve(); return; }
+    function loadScript(src, cb) {
+      const s = document.createElement('script');
+      s.src = src; s.onload = cb; s.onerror = () => reject(new Error('SDK load failed'));
+      document.head.appendChild(s);
+    }
+    loadScript('https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js', () => {
+      loadScript('https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js', () => {
+        loadScript('firebase.js', () => { fbSdkLoaded = true; resolve(); });
+      });
+    });
+  });
+}
 
 const newCode=()=>Array.from({length:4},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.random()*32|0]).join("");
 function joinUrl(){
