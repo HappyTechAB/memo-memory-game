@@ -3111,14 +3111,19 @@ function loadFirebase() {
 
 const newCode=()=>Array.from({length:4},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.random()*32|0]).join("");
 function joinUrl(){
-  const base=/^https?:/.test(location.protocol)?location.origin+location.pathname:"https://memo.app/";
-  return `${base}?join=${lobby.code}&n=${lobby.n}&m=${lobby.mode}`;
+  return `https://memo-d8bbf.web.app/join/${lobby.code}`;
 }
 function openMp(step){
   const setup=step<3;
   $("mpCount").classList.toggle("on",setup);$("mpDiff").classList.toggle("on",setup);$("mpLobby").classList.toggle("on",!setup);
   [...$("mpDots").children].forEach((d,i)=>d.classList.toggle("on",i<(setup?1:2)));
-  const back=setup?backBtn("menu",goHome):backBtn("back",()=>openMp(1));
+  const back=setup?backBtn("menu",goHome):backBtn("back",()=>{
+    if(fbMode&&fbCode&&myPlayerIndex===0){
+      FB.writeGameOver(fbCode,[]).catch(()=>{});
+    }
+    stopFbRoom();
+    openMp(1);
+  });
   if(setup)renderSetup();
   if(step===3)renderLobby();
   show("mp",back);
@@ -3129,7 +3134,21 @@ function renderSetup(){
   $("medTxt").textContent=lobby.n?`40 cards · ${MP_TRIES_MED[lobby.n]} tries each`:"40 cards · limited tries each";
   $("hardTxt").textContent=lobby.n?`60 cards · ${MP_TRIES[lobby.n]} tries each`:"60 cards · limited tries each";
 }
-const setupNext=()=>{renderSetup();if(lobby.n&&lobby.mode)setTimeout(()=>openMp(3),350)};
+const setupNext=async()=>{
+  renderSetup();
+  if(!lobby.n||!lobby.mode)return;
+  if(lobby.fbCreating)return;
+  lobby.fbCreating=true;
+  try{
+    const code=await FB.createRoom(profile,lobby.n,lobby.mode);
+    lobby.code=code;
+    fbCode=code;myPlayerIndex=0;fbMode=true;
+    if(unsubscribeRoom)unsubscribeRoom();
+    unsubscribeRoom=FB.listenRoom(code,renderLobbyFromFirebase);
+    FB.registerDisconnect(code,0);
+    setTimeout(()=>openMp(3),350);
+  }catch(e){toast("Could not create room. Check your connection.");lobby.fbCreating=false;}
+};
 document.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{lobby.n=+b.dataset.n;lobby.players=lobby.players.slice(0,lobby.n);setupNext()});
 document.querySelectorAll(".mode").forEach(b=>b.onclick=()=>{lobby.mode=b.dataset.mode;setupNext()});
 function qrSVG(text){
@@ -3163,6 +3182,18 @@ function renderLobby(){
   $("mpAdd").style.display=lobby.host&&!full?"":"none";
   $("mpStart").style.display=lobby.host?"":"none";
   $("mpStart").disabled=!full;
+}
+function renderLobbyFromFirebase(room){
+  if(!room)return;
+  fbRoom=room;
+  lobby.players=room.players;
+  lobby.n=room.n;
+  lobby.mode=room.mode;
+  renderLobby();
+  if(room.status==='playing'){
+    const iconOrder=room.cards.map(c=>c.icon);
+    startMpFromFirebase(room.players,room.mode,iconOrder);
+  }
 }
 $("mpAdd").onclick=()=>openOnboard("guest");
 $("mpStart").onclick=()=>startMp(lobby.players,lobby.mode);
