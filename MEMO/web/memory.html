@@ -3215,7 +3215,15 @@ function renderLobbyFromFirebase(room){
   }
 }
 $("mpAdd").onclick=()=>openOnboard("guest");
-$("mpStart").onclick=()=>startMp(lobby.players,lobby.mode);
+$("mpStart").onclick=async()=>{
+  if(!fbMode){startMp(lobby.players,lobby.mode);return;}
+  const pairs=MP_PAIRS[lobby.mode];
+  const keys=shuffle(Object.keys(ICONS)).slice(0,pairs);
+  const iconOrder=shuffle([...keys,...keys]);
+  try{
+    await FB.startGame(fbCode,iconOrder);
+  }catch(e){ toast("Could not start game."); }
+};
 $("mpShare").onclick=async()=>{
   const url=joinUrl(),text=`Join my Memo game! Code: MEMO-${lobby.code}`;
   if(navigator.share){try{await navigator.share({title:"Memo",text,url})}catch(e){}}
@@ -3287,6 +3295,15 @@ function startMp(players,mode){
   show("game");$("s-game").classList.add("mp");$("s-game").classList.toggle("mp-hard",mode==="hard");
   deal(mode);renderPlayers();requestAnimationFrame(fit);
   if(!INIT)setTimeout(()=>showTurn(0),400);
+}
+function startMpFromFirebase(players,mode,iconOrder){
+  mp={mode,cur:0,max:(mode==="hard"?MP_TRIES:MP_TRIES_MED)[players.length],
+      players:players.map(p=>({...p,pairs:0,used:0,out:false}))};
+  show("game");$("s-game").classList.add("mp");$("s-game").classList.toggle("mp-hard",mode==="hard");
+  deal(mode,iconOrder);renderPlayers();requestAnimationFrame(fit);
+  if(!INIT)setTimeout(()=>showTurn(0),400);
+  if(unsubscribeRoom)unsubscribeRoom();
+  unsubscribeRoom=FB.listenRoom(fbCode,renderFromFirebase);
 }
 function renderPlayers(){
   const slots=[$("tbL"),$("tbR"),$("mpBL"),$("mpBR")];slots.forEach(s=>s.innerHTML="");
