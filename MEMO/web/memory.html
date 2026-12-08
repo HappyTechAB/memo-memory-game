@@ -3082,6 +3082,17 @@ window.handleJoinCode = function(code) {
 };
 
 let fbSdkLoaded = false;
+let fbMode = false;          // true when playing networked multiplayer
+let fbCode = null;           // current room code
+let myPlayerIndex = -1;      // which player slot am I?
+let fbRoom = null;           // last received room snapshot
+let unsubscribeRoom = null;  // call to stop listenRoom
+
+function stopFbRoom(){
+  if(unsubscribeRoom){unsubscribeRoom();unsubscribeRoom=null;}
+  fbMode=false;fbCode=null;myPlayerIndex=-1;fbRoom=null;
+}
+
 function loadFirebase() {
   return new Promise((resolve, reject) => {
     if (fbSdkLoaded) { resolve(); return; }
@@ -3196,13 +3207,16 @@ function fit(){
 }
 new ResizeObserver(fit).observe(wrap);
 
-function deal(lv){
+function deal(lv, iconOrder){
   level=lv;cfg=mp?{...LEVELS[lv],pairs:MP_PAIRS[lv]}:LEVELS[lv];
   board.innerHTML="";first=null;lock=false;moves=pairs=seconds=0;clearInterval(timer);timer=null;
   $("win").classList.remove("show");$("gLevel").textContent=cfg.name;$("tbTitle").textContent=cfg.name;wrap.style.paddingBottom=(mp?4:cfg.pad)+"px";
-  const keys=shuffle(Object.keys(ICONS)).slice(0,cfg.pairs);
-  shuffle([...keys,...keys]).forEach((k,i)=>{
-    const c=document.createElement("div");c.className="card";c.dataset.k=k;
+  const ordered = iconOrder || (()=>{
+    const keys=shuffle(Object.keys(ICONS)).slice(0,cfg.pairs);
+    return shuffle([...keys,...keys]);
+  })();
+  ordered.forEach((k,i)=>{
+    const c=document.createElement("div");c.className="card";c.dataset.k=k;c.dataset.idx=i;
     c.style.setProperty("--tilt",(Math.random()*4-2).toFixed(1)+"deg");
     c.innerHTML=`<div class="inner"><div class="face back">${backSVG()}</div><div class="face front">${frontSVG(k)}</div></div>`;
     if(!INIT){c.style.opacity=0;setTimeout(()=>{c.style.transition="opacity .4s, transform .3s";c.style.opacity=1},i*30)}
