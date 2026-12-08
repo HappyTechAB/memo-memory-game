@@ -31,7 +31,7 @@ class NavDelegate: NSObject, WKNavigationDelegate {
     override init() {
         super.init()
         joinObserver = NotificationCenter.default.addObserver(
-            forName: .memoJoinRoom, object: nil, queue: .main
+            forName: Notification.Name("MemoJoinRoom"), object: nil, queue: .main
         ) { [weak self] note in
             guard let code = note.object as? String,
                   let wv = self?.webView else { return }
