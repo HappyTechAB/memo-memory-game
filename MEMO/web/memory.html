@@ -127,9 +127,8 @@ body.dark header svg.deco #headStar{stroke:var(--ink)}
   #s-mp .col{flex:1;padding-top:14px}
   .step{display:none;flex-direction:column;align-items:center;width:100%}.step.on{display:flex;flex:1;justify-content:safe center;padding-bottom:60px;animation:fadein .3s}
   #mpLobby.on{padding-bottom:0;padding-top:12px}
-  #mpLobby.guest.on{justify-content:flex-start}
-  #mpLobby:not(.guest) #lobbyQ{transform:translateY(-26px)}#mpLobby:not(.guest)>.qr{transform:translateY(-34px)}#mpLobby:not(.guest) p.code{transform:translateY(-41px)}#mpLobby:not(.guest)>.row{transform:translateY(-36px)}#mpLobby:not(.guest) #mpPlayersQ,#mpLobby:not(.guest) #mpSlots,#mpLobby:not(.guest) #mpAdd{transform:translateY(-20px)}#mpLobby:not(.guest) #mpStart{translate:0 -8px}
-  #mpLobby[data-n="2"]:not(.guest) #lobbyQ{transform:translateY(-38px)}#mpLobby[data-n="2"]:not(.guest)>.qr{transform:translateY(-46px)}#mpLobby[data-n="2"]:not(.guest) p.code{transform:translateY(-53px)}#mpLobby[data-n="2"]:not(.guest)>.row{transform:translateY(-48px)}
+  #mpLobby #lobbyQ{transform:translateY(-26px)}#mpLobby>.qr{transform:translateY(-34px)}#mpLobby p.code{transform:translateY(-41px)}#mpLobby>.row{transform:translateY(-36px)}#mpLobby #mpPlayersQ,#mpLobby #mpSlots,#mpLobby #mpAdd{transform:translateY(-20px)}#mpLobby #mpStart{translate:0 -8px}
+  #mpLobby[data-n="2"] #lobbyQ{transform:translateY(-38px)}#mpLobby[data-n="2"]>.qr{transform:translateY(-46px)}#mpLobby[data-n="2"] p.code{transform:translateY(-53px)}#mpLobby[data-n="2"]>.row{transform:translateY(-48px)}
   .choices{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
   #mpCount.on,#mpDiff.on{flex:0 0 auto;padding-bottom:0}
   #mpCount.on{margin:50px 0 52px}
@@ -3261,7 +3260,7 @@ function renderLobby(){
   const slots=[];
   for(let i=0;i<lobby.n;i++){
     const p=lobby.players[i];
-    slots.push(p?`<div class="slot">${avatar(p)}<span>${esc(p.name)}${i===0&&lobby.host?" <small class='muted'>(you)</small>":""}</span></div>`
+    slots.push(p?`<div class="slot">${avatar(p)}<span>${esc(p.name)}${(lobby.host?i===0:i===myPlayerIndex)?" <small class='muted'>(you)</small>":""}</span></div>`
       :`<div class="slot wait"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 8"/></svg><span>waiting for player ${i+1}…</span></div>`);
   }
   $("mpSlots").innerHTML=slots.join("");
@@ -3269,8 +3268,8 @@ function renderLobby(){
   $("mpPlayersQ").textContent=`Players ${lobby.players.length}/${lobby.n} · ${lobby.mode}`;
   $("mpAdd").style.display=lobby.host&&!full?"":"none";
   $("mpStart").style.display="";
-  if(lobby.host){$("mpStart").textContent="Start game";$("mpStart").disabled=!full;}
-  else{$("mpStart").textContent="Waiting for host…";$("mpStart").disabled=true;}
+  if(lobby.host){$("mpStart").querySelector("span").textContent="Start game";$("mpStart").disabled=!full;}
+  else{$("mpStart").querySelector("span").textContent="Waiting for host…";$("mpStart").disabled=true;}
 }
 function renderLobbyFromFirebase(room){
   if(!room)return;
