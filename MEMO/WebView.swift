@@ -25,10 +25,38 @@ struct WebView: NSViewRepresentable {
 #endif
 
 class NavDelegate: NSObject, WKNavigationDelegate {
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+    weak var webView: WKWebView?
+    private var joinObserver: NSObjectProtocol?
+
+    override init() {
+        super.init()
+        joinObserver = NotificationCenter.default.addObserver(
+            forName: .memoJoinRoom, object: nil, queue: .main
+        ) { [weak self] note in
+            guard let code = note.object as? String,
+                  let wv = self?.webView else { return }
+            // Sanitize code — alphanumerics only
+            let safe = String(code.unicodeScalars.filter {
+                CharacterSet.alphanumerics.contains($0)
+            })
+            wv.evaluateJavaScript(
+                "window.handleJoinCode && window.handleJoinCode('\(safe)')"
+            ) { _, _ in }
+        }
+    }
+
+    deinit {
+        if let o = joinObserver { NotificationCenter.default.removeObserver(o) }
+    }
+
+    func webView(_ webView: WKWebView,
+                 didFailProvisionalNavigation navigation: WKNavigation!,
+                 withError error: Error) {
         print("[WebView] provisional navigation failed: \(error)")
     }
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+    func webView(_ webView: WKWebView,
+                 didFail navigation: WKNavigation!,
+                 withError error: Error) {
         print("[WebView] navigation failed: \(error)")
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -37,15 +65,22 @@ class NavDelegate: NSObject, WKNavigationDelegate {
         webView.scrollView.minimumZoomScale = 1.0
         webView.scrollView.maximumZoomScale = 1.0
         webView.scrollView.zoomScale = 1.0
+        webView.scrollView.showsHorizontalScrollIndicator = false
+        webView.scrollView.showsVerticalScrollIndicator = false
         #endif
     }
 }
 
 #if canImport(UIKit)
+private func srgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> UIColor {
+    let space = CGColorSpace(name: CGColorSpace.sRGB)!
+    return UIColor(cgColor: CGColor(colorSpace: space, components: [r, g, b, 1.0])!)
+}
+
 private class ThemeHandler: NSObject, WKScriptMessageHandler {
     weak var webView: WKWebView?
-    static let lightBg = UIColor(red: 0xbc/255.0, green: 0xd1/255.0, blue: 0xe3/255.0, alpha: 1)
-    static let darkBg  = UIColor(red: 0x65/255.0, green: 0x1a/255.0, blue: 0x41/255.0, alpha: 1)
+    static let lightBg = srgb(0xbc/255, 0xd1/255, 0xe3/255)
+    static let darkBg  = srgb(0x4c/255, 0x14/255, 0x31/255)
 
     func userContentController(_ userContentController: WKUserContentController,
                                 didReceive message: WKScriptMessage) {
@@ -69,6 +104,27 @@ private func buildWebView(delegate: NavDelegate) -> WKWebView {
     config.userContentController.add(themeHandler, name: "themeChanged")
 #endif
 
+    // Injected BEFORE the page renders (atDocumentStart) so the phone-mockup
+    // CSS (body{width:390px;height:844px;border-radius:44px}) is overridden
+    // from the very first paint — no flicker, no momentary phone shape.
+    let earlyFill = WKUserScript(
+        source: """
+            var _s = document.createElement('style');
+            _s.textContent = [
+              'html{display:block!important;width:100vw!important;height:100vh!important;',
+              'min-height:0!important;overflow:hidden!important}',
+              'body{width:100%!important;height:100%!important;',
+              'border-radius:0!important;box-shadow:none!important;',
+              'transform:none!important;margin:0!important;padding:0!important;',
+              'overflow:hidden!important;flex-shrink:1!important}'
+            ].join('');
+            document.documentElement.appendChild(_s);
+        """,
+        injectionTime: .atDocumentStart,
+        forMainFrameOnly: true
+    )
+    config.userContentController.addUserScript(earlyFill)
+
     let removeFrame = WKUserScript(
         source: """
             var h = document.documentElement.style;
@@ -78,7 +134,7 @@ private func buildWebView(delegate: NavDelegate) -> WKWebView {
             h.setProperty('min-height', '0',     'important');
             h.setProperty('overflow',   'hidden', 'important');
             var bg = getComputedStyle(document.body).getPropertyValue('--bg').trim();
-            h.setProperty('background', bg || '#bcd1e3', 'important');
+            h.setProperty('background', bg || '#9ea7b2', 'important');
             var b = document.body.style;
             b.setProperty('width',         '100%',   'important');
             b.setProperty('height',        '100%',   'important');
@@ -102,13 +158,35 @@ private func buildWebView(delegate: NavDelegate) -> WKWebView {
             st.textContent = [
               '::-webkit-scrollbar{display:none!important}',
               '*{scrollbar-width:none!important;-ms-overflow-style:none!important}',
-              'body{position:relative!important;isolation:isolate!important}',
-              '.grain{position:absolute!important}',
-              'html{overflow:hidden!important}'
+              'body{position:relative!important;isolation:isolate!important;transition:background 0s,color 0s!important}',
+              '.grain{position:fixed!important;inset:0!important;pointer-events:none!important}',
+              'html{overflow:hidden!important}',
+              '.app.sologame{padding-top:env(safe-area-inset-top)!important;box-sizing:border-box!important}',
+              '.app.sologame>.topbar,.app.sologame>.screens{transform:translateY(0)!important}',
+              ':root{--bg:color(srgb 0.7373 0.8196 0.8902)!important;--ink:color(srgb 0.3961 0.1020 0.2549)!important;--btn:color(srgb 0.9333 0.9529 0.9725)!important;--btn-ink:color(srgb 0.3961 0.1020 0.2549)!important;--back:color(srgb 0.3961 0.1020 0.2549)!important;--back-ink:color(srgb 0.7373 0.8196 0.8902)!important;--sel:color(srgb 0.8392 0.6627 0.6902)!important;--cur:color(srgb 0.7529 0.3451 0.5569)!important;--note:color(srgb 0.9608 0.9686 0.9843)!important;--veil:color(srgb 0.7373 0.8196 0.8902 / 0.82)!important;--warn:color(srgb 0.6588 0.1961 0.2353)!important}',
+              'body.dark{--bg:color(srgb 0.2980 0.0784 0.1922)!important;--ink:color(srgb 0.7647 0.8392 0.9059)!important;--btn:color(srgb 0.7373 0.8196 0.8902)!important;--btn-ink:color(srgb 0.3961 0.1020 0.2549)!important;--back:color(srgb 0.6627 0.7569 0.8471)!important;--back-ink:color(srgb 0.3961 0.1020 0.2549)!important;--sel:color(srgb 0.8392 0.6627 0.6902)!important;--cur:color(srgb 0.9569 0.8902 0.6275)!important;--note:color(srgb 0.4549 0.1569 0.3098)!important;--veil:color(srgb 0.3961 0.1020 0.2549 / 0.84)!important;--warn:color(srgb 0.9490 0.6431 0.5765)!important}'
             ].join('');
             document.head.appendChild(st);
             var vp = document.querySelector('meta[name=viewport]');
             if(vp) vp.content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
+            var topbar = document.querySelector('.topbar');
+            function updateTopbarPadding() {
+              if (!topbar) return;
+              var isSolo = document.querySelector('.app.sologame') !== null;
+              if (isSolo) {
+                topbar.style.removeProperty('padding-top');
+              } else {
+                topbar.style.setProperty('padding-top', 'env(safe-area-inset-top)', 'important');
+              }
+              topbar.style.setProperty('box-sizing', 'border-box', 'important');
+            }
+            updateTopbarPadding();
+            new MutationObserver(updateTopbarPadding).observe(
+              document.querySelector('.app') || document.body,
+              {attributes: true, attributeFilter: ['class'], subtree: true}
+            );
+            var doodles = document.getElementById('doodles');
+            if (doodles) doodles.style.setProperty('will-change', 'transform', 'important');
             (function(){
               var isDark = document.body.classList.contains('dark');
               if (window.webkit && window.webkit.messageHandlers &&
@@ -124,6 +202,7 @@ private func buildWebView(delegate: NavDelegate) -> WKWebView {
 
     let webView = WKWebView(frame: .zero, configuration: config)
     webView.navigationDelegate = delegate
+    delegate.webView = webView  // ← new line
 
 #if canImport(UIKit)
     webView.scrollView.bounces = false
@@ -132,7 +211,7 @@ private func buildWebView(delegate: NavDelegate) -> WKWebView {
     webView.scrollView.maximumZoomScale = 1.0
     webView.scrollView.showsVerticalScrollIndicator = false
     webView.scrollView.showsHorizontalScrollIndicator = false
-    let bgColor = UIColor(red: 0xbc/255.0, green: 0xd1/255.0, blue: 0xe3/255.0, alpha: 1)
+    let bgColor = srgb(0xbc/255, 0xd1/255, 0xe3/255)
     webView.scrollView.backgroundColor = bgColor
     webView.backgroundColor = bgColor
     webView.isOpaque = true
