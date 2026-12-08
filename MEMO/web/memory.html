@@ -3113,7 +3113,7 @@ let missInFlight = new Set(); // card indices currently in miss-unflip animation
 
 function stopFbRoom(){
   if(unsubscribeRoom){unsubscribeRoom();unsubscribeRoom=null;}
-  fbMode=false;fbCode=null;myPlayerIndex=-1;fbRoom=null;
+  fbMode=false;fbCode=null;myPlayerIndex=-1;fbRoom=null;lobby.fbCreating=false;
 }
 
 function renderFromFirebase(room){
