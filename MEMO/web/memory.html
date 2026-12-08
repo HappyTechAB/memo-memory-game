@@ -3041,7 +3041,6 @@ function renderOb(){
 $("obName").oninput=e=>ob.name=e.target.value;
 $("obName").addEventListener("focus",()=>document.body.classList.add("typing"));
 $("obName").addEventListener("blur",()=>document.body.classList.remove("typing"));
-$("obName").closest(".field").addEventListener("touchstart",()=>$("obName").focus(),{passive:true});
 $("obToggle").onclick=()=>$("obCustom").classList.toggle("open");
 $("obGo").onclick=()=>{
   ob.name=$("obName").value.trim();
