@@ -3048,7 +3048,10 @@ $("obGo").onclick=()=>{
   const p={name:ob.name,fig:ob.fig,hair:ob.hair,skin:ob.skin,eyes:ob.eyes};
   if(obMode==="guest"){lobby.players.push(p);openMp(3);return}
   profile=p;store("memoProfile",JSON.stringify(p));
-  if(obMode==="join")openJoined();else goHome();
+  if(obMode==="join"){
+    if(pendingJoinCode){ fbJoinWithCode(pendingJoinCode); pendingJoinCode=null; }
+    else openJoined();
+  }else goHome();
 };
 
 /* ---------- home ---------- */
@@ -3080,6 +3083,22 @@ window.handleJoinCode = function(code) {
     fbJoinWithCode(code);          // skip onboarding, join directly
   }
 };
+
+async function fbJoinWithCode(code){
+  try{ await loadFirebase(); }
+  catch(e){ toast("Multiplayer requires internet."); return; }
+  try{
+    const {playerIndex,room}=await FB.joinRoom(code,profile);
+    fbCode=code;myPlayerIndex=playerIndex;fbMode=true;
+    lobby={n:room.n,mode:room.mode,players:room.players,code,host:false};
+    if(unsubscribeRoom)unsubscribeRoom();
+    unsubscribeRoom=FB.listenRoom(code,renderLobbyFromFirebase);
+    FB.registerDisconnect(code,playerIndex);
+    openMp(3);
+  }catch(e){
+    toast(e.message||"Could not join room.");
+  }
+}
 
 let fbSdkLoaded = false;
 let fbMode = false;          // true when playing networked multiplayer
